@@ -19,8 +19,17 @@ public record ReceiptSnapshot(
     String operatorName,
     String protocol,
     String templateXhtml,
-    String logoSha256
+    String logoSha256,
+    String observation
 ) {
+    public ReceiptSnapshot(UUID attendanceId, Instant attendedAt, String address, String phone,
+        String employmentStatus, String convictedName, String convictedCpf, String processNumber,
+        String districtName, String courtName, String operatorName, String protocol,
+        String templateXhtml, String logoSha256) {
+        this(attendanceId, attendedAt, address, phone, employmentStatus, convictedName, convictedCpf,
+            processNumber, districtName, courtName, operatorName, protocol, templateXhtml, logoSha256, null);
+    }
+
     public static ReceiptSnapshot create(
         Attendance attendance,
         String templateXhtml,
@@ -41,7 +50,8 @@ public record ReceiptSnapshot(
             context.getOperatorName(),
             attendance.getUuid().toString(),
             templateXhtml,
-            logoSha256
+            logoSha256,
+            attendance.getObservation()
         );
     }
 }
