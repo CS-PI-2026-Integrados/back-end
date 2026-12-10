@@ -36,7 +36,7 @@ class CreateConvictedUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new CreateConvictedUseCase(repository, processRepository);
-        when(repository.existsByCpfAndDistrict(any(), any())).thenReturn(false);
+        when(repository.existsByCpf(any())).thenReturn(false);
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
