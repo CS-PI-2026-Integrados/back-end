@@ -40,7 +40,7 @@ public class CreateConvictedUseCase {
         }
         Cpf cpf = toCpf(request.cpf());
         Phone phone = toPhone(request.phone());
-        if (repository.existsByCpfAndDistrict(cpf, authContext.district())) {
+        if (repository.existsByCpf(cpf)) {
             throw new ConflictException("Já existe um condenado cadastrado com este CPF.");
         }
 

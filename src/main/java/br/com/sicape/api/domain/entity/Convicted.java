@@ -16,9 +16,6 @@ import br.com.sicape.api.domain.exception.ConflictException;
 import br.com.sicape.api.domain.valueobject.Address;
 import br.com.sicape.api.domain.valueobject.Cpf;
 import br.com.sicape.api.domain.valueobject.Phone;
-import jakarta.persistence.AttributeOverride;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -35,17 +32,13 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(uniqueConstraints = @UniqueConstraint(
-    name = "uk_convicted_district_cpf", columnNames = {"district_id", "cpf"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Convicted extends BaseEntity {
     @Column(nullable = false, length = 255)
     private String name;
 
-    @Embedded
-    @AttributeOverride(name = "value",
-        column = @Column(name = "cpf", nullable = false, length = 11))
+    @Column(nullable = false, unique = true, length = 11)
     private Cpf cpf;
 
     private LocalDate birthDate;
