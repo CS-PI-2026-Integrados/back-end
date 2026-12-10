@@ -409,6 +409,31 @@ class ListControllersTest {
     }
 
     @Test
+    void bindsExplicitAbsenceFromMultipartAndReturnsNullProcess() throws Exception {
+        var id = UUID.randomUUID();
+        when(createAttendance.execute(any(), any(), any(), any())).thenReturn(
+            new br.com.sicape.api.application.attendance.dto.AttendanceResponse(id, UUID.randomUUID(), null,
+                null, null, br.com.sicape.api.domain.enums.EmploymentStatus.FORMAL_WORK,
+                UUID.randomUUID(), "Operador", Instant.now(), Instant.now(), null, false, true, true));
+        var data = new MockMultipartFile("data", "data.json", "application/json", """
+            {"convicted_id":"00000000-0000-0000-0000-000000000001",
+             "no_process_declared":true, "employment_status":"FORMAL_WORK",
+             "address":{"zip_code":"12345678", "street":"Rua", "number":"10", "neighborhood":"Centro",
+                        "city":"Cidade", "state":"SP"}}
+            """.getBytes(StandardCharsets.UTF_8));
+        var photo = new MockMultipartFile("photo", "photo.png", "image/png", new byte[]{1});
+        mvc.perform(multipart("/attendance").file(data).file(photo))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.no_process_declared").value(true))
+            .andExpect(jsonPath("$.process_id").doesNotExist());
+        var captor = org.mockito.ArgumentCaptor.forClass(
+            br.com.sicape.api.application.attendance.dto.CreateAttendanceRequest.class);
+        verify(createAttendance).execute(captor.capture(), any(), any(), any());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().noProcessDeclared()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().processId()).isNull();
+    }
+
+    @Test
     void preservesNestedAttendanceMultipartValidation() throws Exception {
         var data = new MockMultipartFile("data", "data.json", "application/json", """
             {"convicted_id":"00000000-0000-0000-0000-000000000001",

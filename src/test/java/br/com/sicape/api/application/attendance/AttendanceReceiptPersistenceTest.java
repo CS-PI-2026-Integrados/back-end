@@ -8,8 +8,6 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,6 +40,7 @@ import jakarta.persistence.EntityManager;
 @ActiveProfiles("development")
 class AttendanceReceiptPersistenceTest {
     @Autowired private GetAttendanceReceiptUseCase useCase;
+    @Autowired private br.com.sicape.api.application.attendance.usecase.CreateAttendanceUseCase createUseCase;
     @Autowired private AttendanceRepository attendances;
     @Autowired private JudicialDistrictRepository districts;
     @Autowired private JudicialProcessRepository processes;
@@ -53,11 +52,18 @@ class AttendanceReceiptPersistenceTest {
     @MockitoBean private MediaAssetStore media;
     @MockitoBean private ReceiptPdfRenderer renderer;
 
+    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> receiptCases() {
+        return java.util.stream.Stream.of(
+            org.junit.jupiter.params.provider.Arguments.of(null, false),
+            org.junit.jupiter.params.provider.Arguments.of("11988881001", false),
+            org.junit.jupiter.params.provider.Arguments.of(null, true),
+            org.junit.jupiter.params.provider.Arguments.of("11988881001", true));
+    }
+
     @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = "11988881001")
+    @org.junit.jupiter.params.provider.MethodSource("receiptCases")
     @Transactional
-    void persistsReceiptAndServesOnlySameDistrictWithoutRegeneration(String phoneNumber) {
+    void persistsReceiptAndServesOnlySameDistrictWithoutRegeneration(String phoneNumber, boolean absent) {
         var phone = phoneNumber == null ? null : Phone.of(phoneNumber);
         var district = new JudicialDistrict();
         district.setName("Comarca Central");
@@ -81,8 +87,22 @@ class AttendanceReceiptPersistenceTest {
         convicteds.saveAndFlush(convicted);
         var receipt = assets.saveAndFlush(new MediaAsset(UUID.randomUUID(), UUID.randomUUID().toString(),
             "application/pdf", 8, MediaAssetKind.RECEIPT));
-        var attendance = attendances.saveAndFlush(new Attendance(convicted, process, district, user,
-            address, phone, EmploymentStatus.FORMAL_WORK, photo));
+        if (!absent) {
+            convicted.replaceProcesses(java.util.List.of(new ConvictedProcess(convicted, process, true)));
+        }
+        var photoBytes = AttendanceValidationTest.jpeg(3);
+        when(media.save(photoBytes, "image/jpeg", MediaAssetKind.PHOTO)).thenReturn(photo);
+        var request = new br.com.sicape.api.application.attendance.dto.CreateAttendanceRequest(
+            convicted.getUuid(), absent ? null : process.getUuid(),
+            new br.com.sicape.api.application.common.dto.request.AddressRequest(
+                "12345678", "Rua Central", "10", null, "Centro", "Cidade", "SP"),
+            phoneNumber, EmploymentStatus.FORMAL_WORK, absent);
+        var forbiddenAuth = new AuthContext(user, otherDistrict, null);
+        assertThatThrownBy(() -> createUseCase.execute(request, photoBytes, "image/jpeg", forbiddenAuth))
+            .isInstanceOf(ResourceNotFoundException.class);
+        var created = createUseCase.execute(request, photoBytes, "image/jpeg", new AuthContext(user, district, null));
+        var attendance = attendances.findByUuidAndDistrict(created.id(), district).orElseThrow();
+        assertThat(convicted.isNoProcessDeclared()).isEqualTo(absent);
         var id = attendance.getUuid();
         byte[] pdf = "%PDF-1.7".getBytes();
         when(media.read(argThat(asset -> asset != null && photo.getUuid().equals(asset.getUuid()))))
@@ -95,6 +115,12 @@ class AttendanceReceiptPersistenceTest {
         when(renderer.template()).thenReturn("<html>" + "x".repeat(2048) + "</html>");
         when(renderer.logoSha256()).thenReturn("logo-hash");
         when(renderer.render(any(), any(), any())).thenReturn(pdf);
+
+        // Linking a real process later must not change the historical receipt context.
+        if (absent) {
+            convicted.replaceProcesses(java.util.List.of(new ConvictedProcess(convicted, process, true)));
+            assertThat(convicted.isNoProcessDeclared()).isFalse();
+        }
 
         // Changes made before the first PDF request must not rewrite the attendance identity.
         convicted.updateName("Nome alterado depois do atendimento");
@@ -112,6 +138,9 @@ class AttendanceReceiptPersistenceTest {
         entityManager.clear();
         var persisted = attendances.findByUuidAndDistrict(id, district).orElseThrow();
         assertThat(persisted.getPhone()).isEqualTo(phone);
+        assertThat(persisted.isNoProcessDeclared()).isEqualTo(absent);
+        assertThat(persisted.getProcess() == null).isEqualTo(absent);
+        assertThat(persisted.getConvicted().getStatus()).isEqualTo(ConvictedStatus.ACTIVE);
         assertThat(persisted.getReceipt().getUuid()).isEqualTo(receipt.getUuid());
         assertThat(useCase.execute(id, new AuthContext(user, district, null)).bytes()).isEqualTo(pdf);
         var forbiddenDistrict = otherDistrict;
@@ -119,6 +148,7 @@ class AttendanceReceiptPersistenceTest {
             .isInstanceOf(ResourceNotFoundException.class);
         var snapshotCaptor = ArgumentCaptor.forClass(ReceiptSnapshot.class);
         verify(renderer, times(1)).render(snapshotCaptor.capture(), any(), any());
+        assertThat(snapshotCaptor.getValue().processNumber()).isEqualTo(absent ? null : process.getNumber());
         assertThat(snapshotCaptor.getValue().phone()).isEqualTo(phone == null ? null : "(11) 98888-1001");
         assertThat(snapshotCaptor.getValue().templateXhtml()).hasSizeGreaterThan(2048);
         assertThat(snapshotCaptor.getValue().logoSha256()).isEqualTo("logo-hash");

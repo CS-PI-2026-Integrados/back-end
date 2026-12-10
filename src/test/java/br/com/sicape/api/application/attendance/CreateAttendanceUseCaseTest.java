@@ -61,6 +61,46 @@ class CreateAttendanceUseCaseTest {
             new PhotoValidator());
     }
 
+    @Test
+    void createsDeclaredAbsenceWithoutLookingUpAProcess() {
+        request = new CreateAttendanceRequest(request.convictedId(), null, request.address(), null,
+            request.employmentStatus(), true);
+        var response = useCase.execute(request, AttendanceValidationTest.jpeg(3), "image/jpeg", auth);
+        assertThat(response.processId()).isNull();
+        assertThat(response.processNumber()).isNull();
+        assertThat(response.noProcessDeclared()).isTrue();
+        verify(convicted).updateNoProcessDeclared(true);
+        verifyNoInteractions(processes, links);
+        var captor = ArgumentCaptor.forClass(Attendance.class);
+        verify(attendances).saveAndFlush(captor.capture());
+        assertThat(captor.getValue().getReceiptContext().getProcessNumber()).isNull();
+    }
+
+    @Test
+    void rejectsMissingProcessWithoutExplicitDeclaration() {
+        request = new CreateAttendanceRequest(request.convictedId(), null, request.address(), null,
+            request.employmentStatus());
+        assertThatThrownBy(this::execute).isInstanceOf(ValidationException.class);
+        verifyNoInteractions(media, attendances);
+    }
+
+    @Test
+    void rejectsProcessTogetherWithDeclaration() {
+        request = new CreateAttendanceRequest(request.convictedId(), request.processId(), request.address(), null,
+            request.employmentStatus(), true);
+        assertThatThrownBy(this::execute).isInstanceOf(ValidationException.class);
+        verifyNoInteractions(media, attendances);
+    }
+
+    @Test
+    void rejectsDeclaredAbsenceWhenAnyProcessIsLinked() {
+        when(convicted.getProcesses()).thenReturn(java.util.List.of(new ConvictedProcess(convicted, process, true)));
+        request = new CreateAttendanceRequest(request.convictedId(), null, request.address(), null,
+            request.employmentStatus(), true);
+        assertThatThrownBy(this::execute).isInstanceOf(ValidationException.class);
+        verifyNoInteractions(media, attendances);
+    }
+
     private void execute() {
         useCase.execute(request, AttendanceValidationTest.jpeg(3), "image/jpeg", auth);
     }

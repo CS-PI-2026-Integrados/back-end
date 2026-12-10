@@ -117,6 +117,27 @@ class CreateConvictedUseCaseTest {
         verify(repository, never()).save(any());
     }
 
+    @Test
+    void explicitlyDeclaresAbsenceWithoutInactivatingConvicted() {
+        var original = request(List.of());
+        var response = useCase.execute(new CreateConvictedRequest(original.name(), original.cpf(),
+            original.birthDate(), original.phone(), original.address(), original.employmentStatus(),
+            List.of(), true), auth);
+        assertThat(response.noProcessDeclared()).isTrue();
+        assertThat(response.status()).isEqualTo(br.com.sicape.api.domain.enums.ConvictedStatus.ACTIVE);
+        assertThat(response.processes()).isEmpty();
+        org.mockito.Mockito.verifyNoInteractions(processRepository);
+    }
+
+    @Test
+    void rejectsDeclarationWithProcessWithoutCreatingOrLookingUpAnything() {
+        var original = request(List.of(new ConvictedProcessRequest(UUID.randomUUID(), true)));
+        assertThatThrownBy(() -> useCase.execute(new CreateConvictedRequest(original.name(), original.cpf(),
+            original.birthDate(), original.phone(), original.address(), original.employmentStatus(),
+            original.processes(), true), auth)).isInstanceOf(ValidationException.class);
+        org.mockito.Mockito.verifyNoInteractions(repository, processRepository);
+    }
+
     private CreateConvictedRequest request(List<ConvictedProcessRequest> processes) {
         return requestWithCpf("52998224725", "Apenado de Teste", processes);
     }

@@ -92,6 +92,29 @@ class AttendanceQueryIntegrationTest {
     }
 
     @Test
+    void listsAndReadsDeclaredAbsenceWithoutLosingTenantOrPeriodFilters() {
+        var person = entityManager.find(Convicted.class, matching.getConvicted().getId());
+        var record = createAttendance(person, null, auth, "2026-09-03T12:00:00Z");
+        entityManager.clear();
+        var detail = getUseCase.execute(record.getUuid(), auth);
+        assertThat(detail.processId()).isNull();
+        assertThat(detail.processNumber()).isNull();
+        assertThat(detail.noProcessDeclared()).isTrue();
+        for (String search : new String[]{"", "Arthur", "111.444.777-35"}) {
+            var page = listUseCase.execute(search, 2026, 9, 0, 20, auth, person.getUuid());
+            assertThat(page.totalElements()).isEqualTo(3);
+            assertThat(page.content()).extracting(AttendanceResponse::id).contains(record.getUuid());
+        }
+        assertThatThrownBy(() -> getUseCase.execute(record.getUuid(), otherAuth))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(listUseCase.execute(null, 2026, 9, 0, 20, otherAuth, person.getUuid()).content()).isEmpty();
+        var repository = entityManager.getEntityManager();
+        var occurrences = repository.createQuery("select a from Attendance a where a.uuid = :uuid", Attendance.class)
+            .setParameter("uuid", record.getUuid()).getSingleResult();
+        assertThat(occurrences.getReceiptContext().getProcessNumber()).isNull();
+    }
+
+    @Test
     void listsOnlyAuthenticatedDistrictWithPaginationAndNewestFirst() {
         var first = listUseCase.execute(null, 0, 2, auth);
         var second = listUseCase.execute(null, 1, 2, auth);
@@ -356,7 +379,7 @@ class AttendanceQueryIntegrationTest {
         var photo = entityManager.persistAndFlush(new MediaAsset(UUID.randomUUID(), UUID.randomUUID().toString(),
             "image/png", 3, MediaAssetKind.PHOTO));
         var attendance = entityManager.persistAndFlush(new Attendance(convicted, process, context.district(),
-            context.user(), address, phone, EmploymentStatus.FORMAL_WORK, photo));
+            context.user(), address, phone, EmploymentStatus.FORMAL_WORK, photo, process == null));
         entityManager.getEntityManager().createNativeQuery("update attendance set created_at = :createdAt where id = :id")
             .setParameter("createdAt", Timestamp.from(Instant.parse(createdAt)))
             .setParameter("id", attendance.getId())

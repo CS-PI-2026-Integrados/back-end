@@ -16,17 +16,22 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import br.com.sicape.api.application.attendance.receipt.ReceiptSnapshot;
 import br.com.sicape.api.application.common.media.MediaContent;
 
 class ReceiptPdfRendererTest {
+    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> receiptCases() {
+        return java.util.stream.Stream.of(
+            org.junit.jupiter.params.provider.Arguments.of(null, null),
+            org.junit.jupiter.params.provider.Arguments.of("(11) 98888-1001", null),
+            org.junit.jupiter.params.provider.Arguments.of(null, "0001234-56.2026.8.26.0001"),
+            org.junit.jupiter.params.provider.Arguments.of("(11) 98888-1001", "0001234-56.2026.8.26.0001"));
+    }
+
     @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = "(11) 98888-1001")
-    void rendersTemplateWithAttendanceDistrictAndPhoto(String phone) throws Exception {
+    @org.junit.jupiter.params.provider.MethodSource("receiptCases")
+    void rendersTemplateWithAttendanceDistrictAndPhoto(String phone, String processNumber) throws Exception {
         var renderer = new ReceiptPdfRendererImpl();
         var image = new BufferedImage(240, 320, BufferedImage.TYPE_INT_RGB);
         var presenceGraphics = image.createGraphics();
@@ -44,7 +49,7 @@ class ReceiptPdfRendererTest {
         ImageIO.write(convictedImage, "png", convictedImageBytes);
         var snapshot = new ReceiptSnapshot(UUID.randomUUID(), Instant.parse("2026-09-25T22:42:00Z"),
             "Rua Central, 10 - Centro, Cidade/SP - CEP 12345678", phone, "Trabalho formal",
-            "Arthur Morgan", "529.982.247-25", "0001234-56.2026.8.26.0001", "Comarca Central",
+            "Arthur Morgan", "529.982.247-25", processNumber, "Comarca Central",
             "Vara Única de Teste", "Operador", "PROTOCOLO-123", renderer.template(), renderer.logoSha256());
 
         byte[] pdf = renderer.render(snapshot,
@@ -58,6 +63,8 @@ class ReceiptPdfRendererTest {
             assertThat(text).contains("COMPROVANTE DE COMPARECIMENTO", "Arthur Morgan",
                 "Comarca Central", "Vara Única de Teste", "PROTOCOLO-123", "Trabalho formal",
                 "529.982.247-25", phone == null ? "Não informado" : phone);
+            assertThat(text.lines().filter(line -> line.startsWith("Processo:")).findFirst())
+                .hasValue("Processo: " + (processNumber == null ? "-" : processNumber));
             assertThat(text.lines().filter(line -> line.startsWith("Telefone")).findFirst())
                 .hasValueSatisfying(line -> {
                     if (phone == null) assertThat(line).doesNotContain("Confirmado");
