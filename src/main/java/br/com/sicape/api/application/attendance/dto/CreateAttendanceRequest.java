@@ -13,10 +13,16 @@ public record CreateAttendanceRequest(
     @NotNull(message = "O endereço é obrigatório") @Valid AddressRequest address,
     String phone,
     @NotNull(message = "A situação trabalhista é obrigatória") EmploymentStatus employmentStatus,
-    boolean noProcessDeclared
+    boolean noProcessDeclared,
+    @jakarta.validation.constraints.Size(max = 1000, message = "A observação deve ter no máximo 1000 caracteres") String observation
 ) {
     public CreateAttendanceRequest(UUID convictedId, UUID processId, AddressRequest address,
+        String phone, EmploymentStatus employmentStatus, boolean noProcessDeclared) {
+        this(convictedId, processId, address, phone, employmentStatus, noProcessDeclared, null);
+    }
+
+    public CreateAttendanceRequest(UUID convictedId, UUID processId, AddressRequest address,
         String phone, EmploymentStatus employmentStatus) {
-        this(convictedId, processId, address, phone, employmentStatus, false);
+        this(convictedId, processId, address, phone, employmentStatus, false, null);
     }
 }

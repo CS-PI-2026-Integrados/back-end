@@ -55,6 +55,17 @@ class ConvictedScheduleIntegrationTest {
     }
 
     @Test
+    void includesAppearanceWithoutProcessInSchedule() {
+        var attendance = attendance(person, null, auth, "2026-10-06T15:00:00Z");
+        em.clear();
+        var records = events();
+        assertThat(records).hasSize(1);
+        assertThat(records.getFirst().id()).isEqualTo(attendance.getUuid());
+        assertThat(records.getFirst().processId()).isNull();
+        assertThat(records.getFirst().origin()).isEqualTo(Origin.INDIVIDUAL_APPEARANCE);
+    }
+
+    @Test
     void combinesTwoGroupsAndAppearancesOnSameDayWithoutCurrentProcessesOrOtherParticipants() {
         var day = FROM.plusDays(5);
         var first = meeting(group(auth, "Grupo A", person, FROM, null), day);
@@ -238,7 +249,7 @@ class ConvictedScheduleIntegrationTest {
         var photo = em.persistAndFlush(new MediaAsset(UUID.randomUUID(), UUID.randomUUID().toString(),
             "image/png", 3, MediaAssetKind.PHOTO));
         var attendance = em.persistAndFlush(new Attendance(convicted, process, context.district(), context.user(),
-            address, null, EmploymentStatus.UNEMPLOYED, photo));
+            address, null, EmploymentStatus.UNEMPLOYED, photo, process == null));
         em.getEntityManager().createNativeQuery("update attendance set created_at = :date where id = :id")
             .setParameter("date", Timestamp.from(Instant.parse(date))).setParameter("id", attendance.getId()).executeUpdate();
         return attendance;

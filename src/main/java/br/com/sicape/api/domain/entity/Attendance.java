@@ -62,6 +62,9 @@ public class Attendance extends BaseEntity {
     @JoinColumn(name = "receipt_asset_id", unique = true)
     private MediaAsset receipt;
 
+    @Column(updatable = false, length = 1000)
+    private String observation;
+
     @Embedded
     private AttendanceReceiptContext receiptContext;
 
@@ -81,6 +84,16 @@ public class Attendance extends BaseEntity {
     public Attendance(Convicted convicted, JudicialProcess process, JudicialDistrict district,
         User user, Address address, Phone phone, EmploymentStatus employmentStatus,
         MediaAsset photo, boolean noProcessDeclared) {
+        this(convicted, process, district, user, address, phone, employmentStatus, photo, noProcessDeclared, null);
+    }
+
+    public Attendance(Convicted convicted, JudicialProcess process, JudicialDistrict district,
+        User user, Address address, Phone phone, EmploymentStatus employmentStatus,
+        MediaAsset photo, boolean noProcessDeclared, String observation) {
+        if (observation != null && observation.length() > 1000) {
+            throw new IllegalArgumentException("A observação deve ter no máximo 1000 caracteres");
+        }
+        this.observation = observation == null || observation.isBlank() ? null : observation.strip();
         if (convicted == null) {
             throw new IllegalArgumentException("O condenado é obrigatório");
         }

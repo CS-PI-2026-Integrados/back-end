@@ -47,6 +47,57 @@ class UpdateConvictedUseCaseTest {
     }
 
     @Test
+    void declarationCannotRemoveAnExistingLinkEvenWithEmptyProcesses() {
+        var person = noProcessPerson();
+        var process = new JudicialProcess("0001234-56.2026.8.26.0001", ProcessStatus.INACTIVE, district);
+        person.replaceProcesses(List.of(new br.com.sicape.api.domain.entity.ConvictedProcess(person, process, true)));
+        var request = new UpdateConvictedRequest();
+        request.setNoProcessDeclared(true);
+        request.setProcesses(List.of());
+        when(finder.findForUpdate(person.getUuid(), auth)).thenReturn(person);
+        assertThatThrownBy(() -> useCase.execute(person.getUuid(), request, auth)).isInstanceOf(ValidationException.class);
+        org.assertj.core.api.Assertions.assertThat(person.getProcesses()).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(person.isNoProcessDeclared()).isFalse();
+        verifyNoInteractions(repository, processRepository);
+    }
+
+    @Test
+    void declaresAbsenceAndLaterLinksThroughExistingFlow() {
+        var person = noProcessPerson();
+        when(finder.findForUpdate(person.getUuid(), auth)).thenReturn(person);
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        var declaration = new UpdateConvictedRequest();
+        declaration.setNoProcessDeclared(true);
+        org.assertj.core.api.Assertions.assertThat(useCase.execute(person.getUuid(), declaration, auth).noProcessDeclared()).isTrue();
+        var process = new JudicialProcess("0001234-56.2026.8.26.0001", ProcessStatus.ACTIVE, district);
+        process.setUuid(UUID.randomUUID());
+        when(processRepository.findAllByUuidInAndDistrict(any(), any())).thenReturn(List.of(process));
+        var link = new UpdateConvictedRequest();
+        link.setProcesses(List.of(new ConvictedProcessRequest(process.getUuid(), true)));
+        var response = useCase.execute(person.getUuid(), link, auth);
+        org.assertj.core.api.Assertions.assertThat(response.noProcessDeclared()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(response.processes()).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(response.status()).isEqualTo(ConvictedStatus.ACTIVE);
+    }
+
+    @Test
+    void rejectsNullDeclaration() {
+        var person = noProcessPerson();
+        when(finder.findForUpdate(person.getUuid(), auth)).thenReturn(person);
+        var request = new UpdateConvictedRequest();
+        request.setNoProcessDeclared(null);
+        assertThatThrownBy(() -> useCase.execute(person.getUuid(), request, auth)).isInstanceOf(ValidationException.class);
+        verifyNoInteractions(repository, processRepository);
+    }
+
+    private Convicted noProcessPerson() {
+        var person = new Convicted("Apenado", Cpf.of("52998224725"), null, null,
+            new Address("12345678", "Rua", "10", null, "Centro", "Cidade", "SP"), null, district);
+        person.setUuid(UUID.randomUUID());
+        return person;
+    }
+
+    @Test
     void rejectsInactiveProcessDuringUpdate() {
         UUID convictedId = UUID.randomUUID();
         UUID processId = UUID.randomUUID();

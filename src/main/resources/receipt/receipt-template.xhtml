@@ -23,6 +23,7 @@
     .photo { width: 130pt; height: 130pt; }
     .captions { width: 100%; border-collapse: collapse; }
     .captions td { width: 50%; text-align: center; font-size: 9pt; }
+    .observation { margin-top: 16pt; line-height: 1.5; word-wrap: break-word; }
     .footer { margin-top: 38pt; text-align: center; color: #888; font-size: 7pt; font-style: italic; }
   </style>
 </head>
@@ -49,6 +50,8 @@
     <tr><td class="label">Endereço</td><td class="confirmed">Confirmado</td><td>{{address}}</td></tr>
     <tr><td class="label">Situação Trabalhista</td><td class="confirmed">Confirmado</td><td>{{employmentStatus}}</td></tr>
   </table>
+
+  {{observationSection}}
 
   <div class="declaration">Este é o comprovante oficial de validação de presença do réu.<br />
     <b>Compareceu presencialmente nesta comarca em {{attendedAt}}.</b>

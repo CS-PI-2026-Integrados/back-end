@@ -87,7 +87,8 @@ public class CreateAttendanceUseCase {
             phone,
             request.employmentStatus(),
             savedPhoto,
-            request.noProcessDeclared()
+            request.noProcessDeclared(),
+            request.observation()
         );
         if (request.noProcessDeclared()) {
             convicted.updateNoProcessDeclared(true);

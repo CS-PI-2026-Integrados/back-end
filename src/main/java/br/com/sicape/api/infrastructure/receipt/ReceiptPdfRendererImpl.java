@@ -88,6 +88,9 @@ public class ReceiptPdfRendererImpl implements ReceiptPdfRenderer {
         html = field(html, "phone", snapshot.phone() == null ? "Não informado" : snapshot.phone());
         html = field(html, "address", snapshot.address());
         html = field(html, "employmentStatus", snapshot.employmentStatus());
+        html = html.replace("{{observationSection}}", snapshot.observation() == null || snapshot.observation().isBlank() ? "" :
+            "<div class=\"observation\"><b>Observação:</b><div>" + escape(snapshot.observation())
+                .replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br />") + "</div></div>");
         html = field(html, "attendedAt", DATE_TIME.format(snapshot.attendedAt()));
         html = field(html, "logoDataUri", logoDataUri);
         html = field(html, "convictedPhotoDataUri", convictedPhotoDataUri);
