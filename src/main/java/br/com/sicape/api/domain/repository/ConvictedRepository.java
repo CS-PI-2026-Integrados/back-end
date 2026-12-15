@@ -58,9 +58,9 @@ public interface ConvictedRepository extends BaseRepository<Convicted> {
         @Param("status") ConvictedStatus status
     );
 
-    boolean existsByCpf(Cpf cpf);
+    boolean existsByCpfAndDistrict(Cpf cpf, JudicialDistrict district);
 
-    boolean existsByCpfAndUuidNot(Cpf cpf, UUID uuid);
+    boolean existsByCpfAndDistrictAndUuidNot(Cpf cpf, JudicialDistrict district, UUID uuid);
 
     List<Convicted> findAllByUuidInAndDistrict(
         Collection<UUID> uuids,

@@ -64,7 +64,7 @@ public class UpdateConvictedUseCase {
             } catch (IllegalArgumentException exception) {
                 throw new ValidationException("cpf", exception.getMessage());
             }
-            if (repository.existsByCpfAndUuidNot(cpf, uuid)) {
+            if (repository.existsByCpfAndDistrictAndUuidNot(cpf, authContext.district(), uuid)) {
                 throw new ConflictException("Já existe um condenado cadastrado com este CPF.");
             }
             convicted.updateCpf(cpf);
